@@ -3,6 +3,9 @@
 #include <atomic>
 #include <cstdint>
 #include <string>
+#if defined(PSP_BENCHMARK_BASELINE) || defined(PSP_BENCHMARK_TRACE)
+#include "platform/psp/profiling/PspBenchmarkRecorder.hpp"
+#endif
 
 #include <pspkernel.h>
 
@@ -87,6 +90,13 @@ namespace helengine::psp {
         /// Presents the current PSP frame to the display.
         void PresentFrame();
 
+#if defined(PSP_BENCHMARK_BASELINE) || defined(PSP_BENCHMARK_TRACE)
+        /// Actual benchmark phase endpoints and scene-only submission snapshot; omitted from ordinary builds.
+        PspBenchmarkEndpoints BenchmarkEndpoints{};
+        std::uint32_t BenchmarkSceneDraws=0;
+        bool BenchmarkSceneOverflow=false;
+        bool BenchmarkReadyAfterDraw=false;
+#endif
         /// Stores the aligned GU display-list buffer used for command submission.
         unsigned int* DisplayList;
 

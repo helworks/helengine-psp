@@ -31,6 +31,9 @@
 #include "platform/psp/rendering/PspRuntimeModel.hpp"
 #include "platform/psp/rendering/PspRuntimeTexture.hpp"
 
+#if defined(PSP_BENCHMARK_BASELINE) || defined(PSP_BENCHMARK_TRACE)
+#include "platform/psp/profiling/PspBenchmarkWork.hpp"
+#endif
 namespace helengine::psp::rendering {
     int32_t PspRenderManager3D::PostPhysicsBindingTraceFramesRemaining = 0;
 
@@ -380,6 +383,9 @@ namespace helengine::psp::rendering {
                 vertexCount,
                 nullptr,
                 vertices);
+#if defined(PSP_BENCHMARK_BASELINE) || defined(PSP_BENCHMARK_TRACE)
+        PspBenchmarkDrawWork().Notify();
+#endif
         }
 
     }
@@ -602,6 +608,9 @@ namespace helengine::psp::rendering {
             vertexCount,
             nullptr,
             vertices);
+#if defined(PSP_BENCHMARK_BASELINE) || defined(PSP_BENCHMARK_TRACE)
+        PspBenchmarkDrawWork().Notify();
+#endif
         PspRenderProfiler::Record3DFixedFunctionDraw(PspRenderProfiler::GetTimestampMicroseconds() - drawStartMicroseconds);
     }
 
@@ -640,6 +649,9 @@ namespace helengine::psp::rendering {
             vertexCount,
             nullptr,
             vertices);
+#if defined(PSP_BENCHMARK_BASELINE) || defined(PSP_BENCHMARK_TRACE)
+        PspBenchmarkDrawWork().Notify();
+#endif
         PspRenderProfiler::Record3DFixedFunctionDraw(PspRenderProfiler::GetTimestampMicroseconds() - drawStartMicroseconds);
     }
 
@@ -1046,6 +1058,9 @@ namespace helengine::psp::rendering {
                 vertexCount,
                 nullptr,
                 vertices);
+#if defined(PSP_BENCHMARK_BASELINE) || defined(PSP_BENCHMARK_TRACE)
+        PspBenchmarkDrawWork().Notify();
+#endif
             PspRenderProfiler::Record3DVisit(PspRenderProfiler::GetTimestampMicroseconds() - visitStartMicroseconds);
             return;
         }

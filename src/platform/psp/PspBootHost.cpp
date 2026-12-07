@@ -20,6 +20,13 @@
 #include "IAudioBackend.hpp"
 #include "IRuntimeDiagnosticsProvider.hpp"
 #include "IRuntimeUpdateStageDiagnosticsProvider.hpp"
+// Current generated module hooks own physics registration before the first scene loads.
+#if __has_include("GeneratedRuntimeModuleRegistration.hpp")
+#define HELENGINE_PSP_HAS_GENERATED_RUNTIME_MODULES 1
+#include "GeneratedRuntimeModuleRegistration.hpp"
+#else
+#define HELENGINE_PSP_HAS_GENERATED_RUNTIME_MODULES 0
+#endif
 // Physics-free catalogs omit both generated Bepu adapters. A partial pair is an invalid build.
 #if __has_include("BepuPhysicsWorld3D.hpp") != __has_include("BepuRuntimeComponentRegistration.hpp")
 #error "PSP generated Bepu runtime headers must be present or absent together."
@@ -73,6 +80,15 @@ PSP_HEAP_THRESHOLD_SIZE_KB(512);
 PSP_MAIN_THREAD_STACK_SIZE_KB(512);
 PSP_MAIN_THREAD_ATTR(THREAD_ATTR_VFPU | THREAD_ATTR_USER);
 
+#if defined(PSP_BENCHMARK_BASELINE) || defined(PSP_BENCHMARK_TRACE)
+#include "platform/psp/profiling/PspBenchmarkRecorder.hpp"
+#include "platform/psp/profiling/PspBenchmarkWork.hpp"
+#include "ICamera.hpp"
+#include "Entity.hpp"
+#if defined(PSP_BENCHMARK_TRACE)
+#include "platform/psp/profiling/PspCpuProfileSink.hpp"
+#endif
+#endif
 namespace helengine::psp {
     namespace {
         constexpr int BufferWidth = 512;
@@ -431,6 +447,14 @@ namespace helengine::psp {
 
         EngineCore = new Core();
         EngineOptions = EngineCore->get_InitializationOptions();
+#if defined(PSP_BENCHMARK_BASELINE) || defined(PSP_BENCHMARK_TRACE)
+        // Construct fixed storage before any timed frame; configure its RAM snapshot only once scene-ready.
+        (void)ActivePspBenchmark();
+#if defined(PSP_BENCHMARK_TRACE)
+        static PspCpuProfileSink benchmarkSink;
+        EngineOptions->set_CpuProfileSink(&benchmarkSink);
+#endif
+#endif
         EngineOptions->set_ContentStreamSource(new PspMemoryCardContentStreamSource(appRootPath));
         EngineOptions->set_UpdateOrderLayers(4);
         EngineOptions->set_RenderOrderLayers3D(4);
@@ -463,8 +487,11 @@ namespace helengine::psp {
             EngineInputBackend,
             platformInfo,
             EngineOptions);
+#if HELENGINE_PSP_HAS_GENERATED_RUNTIME_MODULES
+        ::RegisterGeneratedRuntimeModules(EngineCore);
+#endif
         EngineCore->SetAudioBackend(EngineAudioBackend);
-#if HELENGINE_PSP_HAS_BEPU_RUNTIME
+#if HELENGINE_PSP_HAS_BEPU_RUNTIME && !HELENGINE_PSP_HAS_GENERATED_RUNTIME_MODULES
         BepuPhysicsWorld3D* physicsWorld = BepuPhysicsWorld3D::CreateWithSolveSchedule(1, 1);
         physicsWorld->set_SceneBindingDiagnosticSink(
             new Action<std::string>([](std::string message) {
@@ -675,17 +702,60 @@ namespace helengine::psp {
         return 0;
     }
 
+#if defined(PSP_BENCHMARK_BASELINE) || defined(PSP_BENCHMARK_TRACE)
+    namespace {
+        /// Uses generated Core APIs; includes active screen cameras of either2D or3D type.
+        bool IsPspBenchmarkSceneReady(::Core* core) {
+            if (core==nullptr || core->get_SceneManager()==nullptr || core->get_ObjectManager()==nullptr) return false;
+            auto* manager=core->get_SceneManager();
+            auto* loaded=manager->get_LoadedScenes();
+            const auto count=loaded==nullptr?0:loaded->get_Count();
+            auto* scene=count==1?loaded->get_Item(0):nullptr;
+            auto* cameras=core->get_ObjectManager()->get_Cameras();
+            std::uint32_t active=0;
+            if (cameras!=nullptr) for (std::int32_t i=0;i<cameras->get_Count();++i) {
+                auto* camera=cameras->get_Item(i);
+                if (camera!=nullptr && camera->get_Parent()!=nullptr && camera->get_Parent()->get_IsHierarchyEnabled()
+                    && camera->get_RenderTarget()==nullptr) ++active;
+            }
+            return PspBenchmarkReadyState{scene!=nullptr && PspBenchmarkTokenEqual(scene->get_SceneId().c_str(),PSP_BENCH_SCENE_GUID),
+                manager->get_IsSceneTransitionActive(),manager->get_HasPendingSceneOperations(),static_cast<std::uint32_t>(count),active}.Ready();
+        }
+        /// Serializes only after the entire capture has stopped and presentation was confirmed.
+        bool EmitPspBenchmarkTty(void*,const char* text) { return std::printf("%s\n",text)>=0; }
+    }
+#endif
     /// Runs the normal generated-core update and draw loop after startup succeeds.
     void PspBootHost::RunMainLoop() {
         EnterBootStage(RuntimeMainLoopStageName);
         CompleteBootStage();
 
         while (!IsExitRequested()) {
+#if defined(PSP_BENCHMARK_BASELINE) || defined(PSP_BENCHMARK_TRACE)
+            auto& benchmark=ActivePspBenchmark();
+            static std::uint64_t appFrame=0;
+            static bool memoryCaptured=false;
+            benchmark.ConfirmPresent(static_cast<std::uint32_t>(sceDisplayGetVcount()),static_cast<std::uint64_t>(sceKernelGetSystemTimeWide()));
+            if (benchmark.IsDone() && !benchmark.WasExported()) { benchmark.Emit(&EmitPspBenchmarkTty,nullptr); std::fflush(stdout); }
+            const bool ready=IsPspBenchmarkSceneReady(EngineCore);
+            if (ready && !memoryCaptured && !benchmark.IsDone()) {
+                benchmark.SetUserMemory(static_cast<std::uint32_t>(sceKernelTotalFreeMemSize()),static_cast<std::uint32_t>(sceKernelMaxFreeMemSize()));
+                memoryCaptured=true;
+            }
+            if (appFrame==UINT64_MAX) benchmark.CancelIncomplete(); else ++appFrame;
+            benchmark.Begin(appFrame,ready,static_cast<std::uint64_t>(sceKernelGetSystemTimeWide()),static_cast<std::uint32_t>(sceDisplayGetVcount()));
+            BenchmarkEndpoints={};
+            BenchmarkEndpoints.UpdateStart=static_cast<std::uint64_t>(sceKernelGetSystemTimeWide());
+#endif
             try {
                 EngineCore->Update();
             } catch (const std::bad_alloc&) {
                 throw;
             }
+#if defined(PSP_BENCHMARK_BASELINE) || defined(PSP_BENCHMARK_TRACE)
+            BenchmarkEndpoints.UpdateEnd=static_cast<std::uint64_t>(sceKernelGetSystemTimeWide());
+            BenchmarkEndpoints.BoundaryStart=BenchmarkEndpoints.UpdateEnd;
+#endif
 
             SceneManager* sceneManager = EngineCore->get_SceneManager();
             if (sceneManager != nullptr) {
@@ -717,10 +787,28 @@ namespace helengine::psp {
             }
 
             BeginFrame();
+#if defined(PSP_BENCHMARK_BASELINE) || defined(PSP_BENCHMARK_TRACE)
+            BenchmarkEndpoints.DrawStart=static_cast<std::uint64_t>(sceKernelGetSystemTimeWide());
+            BenchmarkEndpoints.BoundaryEnd=BenchmarkEndpoints.DrawStart;
+#endif
             EngineCore->Draw();
+#if defined(PSP_BENCHMARK_BASELINE) || defined(PSP_BENCHMARK_TRACE)
+            BenchmarkEndpoints.DrawEnd=static_cast<std::uint64_t>(sceKernelGetSystemTimeWide());
+            BenchmarkSceneDraws = PspBenchmarkDrawWork().Submitted;
+            BenchmarkSceneOverflow=PspBenchmarkDrawWork().Overflow;
+            BenchmarkReadyAfterDraw=IsPspBenchmarkSceneReady(EngineCore);
+#endif
+            static_cast<rendering::PspRenderManager2D*>(EngineRenderManager2D)->DrawDebugBuildIndicator();
             PresentFrame();
         }
 
+#if defined(PSP_BENCHMARK_BASELINE) || defined(PSP_BENCHMARK_TRACE)
+        if (!ActivePspBenchmark().WasExported()) {
+            ActivePspBenchmark().CancelIncomplete();
+            ActivePspBenchmark().Emit(&EmitPspBenchmarkTty,nullptr);
+            std::fflush(stdout);
+        }
+#endif
         PspBootTrace::WriteLine("RunMainLoop observed exit request.");
     }
 
@@ -766,6 +854,9 @@ namespace helengine::psp {
 
     /// Begins one PSP frame and clears the color and depth buffers.
     void PspBootHost::BeginFrame() {
+#if defined(PSP_BENCHMARK_BASELINE) || defined(PSP_BENCHMARK_TRACE)
+        PspBenchmarkDrawWork().Reset();
+#endif
         sceGuStart(GU_DIRECT, DisplayList);
         if (EngineRenderManager2D != nullptr) {
             static_cast<rendering::PspRenderManager2D*>(EngineRenderManager2D)->SetActiveGuDisplayList(DisplayList);
@@ -782,6 +873,12 @@ namespace helengine::psp {
         if (EngineRenderManager2D != nullptr) {
             static_cast<rendering::PspRenderManager2D*>(EngineRenderManager2D)->SetActiveGuDisplayList(nullptr);
         }
+#if defined(PSP_BENCHMARK_BASELINE) || defined(PSP_BENCHMARK_TRACE)
+        auto& benchmark=ActivePspBenchmark();
+        const bool ready=BenchmarkReadyAfterDraw && IsPspBenchmarkSceneReady(EngineCore);
+        benchmark.End(ready,PspBenchmarkSubmitted(ready,BenchmarkSceneDraws,BenchmarkSceneOverflow),
+            static_cast<std::uint64_t>(sceKernelGetSystemTimeWide()),static_cast<std::uint32_t>(sceDisplayGetVcount()),BenchmarkEndpoints);
+#endif
         sceDisplayWaitVblankStart();
         sceGuSwapBuffers();
     }

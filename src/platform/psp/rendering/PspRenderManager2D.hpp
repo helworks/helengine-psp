@@ -49,6 +49,9 @@ namespace helengine::psp::rendering {
         /// Renders one camera's queued 2D drawables in authored order.
         void RenderCamera(ICamera* camera);
 
+        /// Submits the borrowed engine badge after all camera queues using physical screen coordinates.
+        void DrawDebugBuildIndicator();
+
         /// Draws a rounded rectangle using a PSP-friendly rectangular fallback.
         void DrawRoundedRect(IRoundedRectDrawable2D* shape) override;
 

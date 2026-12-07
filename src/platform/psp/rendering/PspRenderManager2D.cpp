@@ -1,4 +1,6 @@
 #include "platform/psp/rendering/PspRenderManager2D.hpp"
+#include "RenderCommandList2D.hpp"
+#include "RenderCommand2DType.hpp"
 #include "Batch2DGeometry.hpp"
 #include "SpriteQuad2D.hpp"
 
@@ -32,6 +34,9 @@
 #include "platform/psp/rendering/PspTextureUpdateBoundary.hpp"
 #include "runtime/array.hpp"
 
+#if defined(PSP_BENCHMARK_BASELINE) || defined(PSP_BENCHMARK_TRACE)
+#include "platform/psp/profiling/PspBenchmarkWork.hpp"
+#endif
 namespace helengine::psp::rendering {
     namespace {
         constexpr double Pi = 3.14159265358979323846;
@@ -239,6 +244,51 @@ namespace helengine::psp::rendering {
         PspRenderProfiler::Record2DCamera(
             drawableCount,
             PspRenderProfiler::GetTimestampMicroseconds() - renderStartMicroseconds);
+    }
+
+    /// Reuses the ordinary solid and atlas-quad paths in a final unclipped, depth-free screen pass.
+    void PspRenderManager2D::DrawDebugBuildIndicator() {
+        auto* commands = BuildDebugBuildIndicatorCommands(480, 272);
+        if (commands == nullptr) return;
+        FlushPendingWhiteTriangles();
+        ResetBoundTextureState();
+        sceGuOffset(2048 - 240, 2048 - 136);
+        sceGuViewport(2048, 2048, 480, 272);
+        sceGuDisable(GU_LIGHT0);
+        sceGuDisable(GU_LIGHTING);
+        sceGuDisable(GU_DEPTH_TEST);
+        sceGuDisable(GU_CULL_FACE);
+        sceGuEnable(GU_BLEND);
+        sceGuBlendFunc(GU_ADD, GU_SRC_ALPHA, GU_ONE_MINUS_SRC_ALPHA, 0, 0);
+        ClearClipRect();
+        for (int32_t index = 0; index < commands->get_Count(); ++index) {
+            if (commands->GetCommandType(index) == RenderCommand2DType::RoundedRect) {
+                const int32_t payload = commands->GetRoundedRectPayloadIndex(index);
+                const auto bounds = commands->GetRoundedRectBounds(payload);
+                BindTexture(nullptr);
+                auto* vertices = static_cast<Psp2DVertex*>(sceGuGetMemory(sizeof(Psp2DVertex) * 2));
+                vertices[0] = Psp2DVertex{0, 0, ConvertColorToAbgr(commands->GetRoundedRectFillColor(payload)), static_cast<float>(bounds.X), static_cast<float>(bounds.Y), 0};
+                vertices[1] = Psp2DVertex{0, 0, vertices[0].Color, static_cast<float>(bounds.X + bounds.Z), static_cast<float>(bounds.Y + bounds.W), 0};
+                sceGuDrawArray(GU_SPRITES, GU_TEXTURE_32BITF | GU_COLOR_8888 | GU_VERTEX_32BITF | GU_TRANSFORM_2D, 2, nullptr, vertices);
+#if defined(PSP_BENCHMARK_BASELINE) || defined(PSP_BENCHMARK_TRACE)
+        PspBenchmarkDrawWork().Notify();
+#endif
+            } else if (commands->GetCommandType(index) == RenderCommand2DType::GlyphQuad) {
+                const int32_t payload = commands->GetGlyphQuadPayloadIndex(index);
+                const auto bounds = commands->GetGlyphQuadBounds(payload);
+                SpriteQuad2D quad;
+                quad.TopLeft = float2(bounds.X, bounds.Y);
+                quad.TopRight = float2(bounds.X + bounds.Z, bounds.Y);
+                quad.BottomRight = float2(bounds.X + bounds.Z, bounds.Y + bounds.W);
+                quad.BottomLeft = float2(bounds.X, bounds.Y + bounds.W);
+                DrawTexturedQuadTransformed(commands->GetGlyphQuadTexture(payload), quad,
+                    commands->GetGlyphQuadSourceRect(payload), commands->GetGlyphQuadColor(payload));
+            } else {
+                throw std::runtime_error("PSP debug badge received an unsupported command.");
+            }
+        }
+        FlushPendingWhiteTriangles();
+        ResetBoundTextureState();
     }
 
     /// Draws a rounded rectangle using one rectangular fill and border fallback.
@@ -1130,6 +1180,9 @@ namespace helengine::psp::rendering {
             2,
             nullptr,
             vertices);
+#if defined(PSP_BENCHMARK_BASELINE) || defined(PSP_BENCHMARK_TRACE)
+        PspBenchmarkDrawWork().Notify();
+#endif
         const std::uint64_t drawArrayMicroseconds = PspRenderProfiler::GetTimestampMicroseconds() - drawArrayStartMicroseconds;
         PspRenderProfiler::Record2DTexturedQuad(
             pspTexture,
@@ -1186,6 +1239,9 @@ namespace helengine::psp::rendering {
             static_cast<int>(vertexCount),
             nullptr,
             drawVertices);
+#if defined(PSP_BENCHMARK_BASELINE) || defined(PSP_BENCHMARK_TRACE)
+        PspBenchmarkDrawWork().Notify();
+#endif
         const std::uint64_t drawArrayMicroseconds = PspRenderProfiler::GetTimestampMicroseconds() - drawArrayStartMicroseconds;
         PspRenderProfiler::Record2DTexturedTriangles(
             pspTexture,
@@ -1230,6 +1286,9 @@ namespace helengine::psp::rendering {
             static_cast<int>(vertexCount),
             nullptr,
             drawVertices);
+#if defined(PSP_BENCHMARK_BASELINE) || defined(PSP_BENCHMARK_TRACE)
+        PspBenchmarkDrawWork().Notify();
+#endif
         const std::uint64_t drawArrayMicroseconds = PspRenderProfiler::GetTimestampMicroseconds() - drawArrayStartMicroseconds;
         PspRenderProfiler::Record2DTexturedTriangles(
             pspTexture,
