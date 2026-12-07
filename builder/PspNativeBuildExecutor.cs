@@ -66,7 +66,7 @@ public sealed class PspNativeBuildExecutor : IPspNativeBuildExecutor {
             throw new ArgumentNullException(nameof(workspace));
         }
 
-        return [
+        List<string> arguments = [
             "run",
             "--rm",
             "-v",
@@ -93,5 +93,11 @@ public sealed class PspNativeBuildExecutor : IPspNativeBuildExecutor {
             "HELENGINE_PSP_ENABLE_RENDER_PROFILER=ON",
             "HELENGINE_PSP_GAME_TITLE=" + (workspace.GameName ?? string.Empty)
         ];
+        IReadOnlyList<string> benchmarkArguments = PspBenchmarkNativeSettings.ReadArguments();
+        if (benchmarkArguments.Count != 0) {
+            arguments[arguments.IndexOf("HELENGINE_PSP_ENABLE_RENDER_PROFILER=ON")] = "HELENGINE_PSP_ENABLE_RENDER_PROFILER=OFF";
+            arguments.AddRange(benchmarkArguments);
+        }
+        return arguments;
     }
 }

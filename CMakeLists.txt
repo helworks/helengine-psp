@@ -11,6 +11,10 @@ option(HELENGINE_PSP_ENABLE_RUNTIME_STARTUP "Build the PSP player with checkpoin
 option(HELENGINE_PSP_ENABLE_BOOT_TRACE "Enable PSP boot-trace file logging." OFF)
 option(HELENGINE_PSP_ENABLE_RENDER_PROFILER "Enable PSP renderer timing capture and trace emission." ON)
 
+set(HELENGINE_PSP_BENCHMARK_MODE "off" CACHE STRING "Opt-in PSP benchmark: off, baseline or trace.")
+include(cmake/PspBenchmark.cmake)
+helengine_psp_benchmark(HELENGINE_PSP_BENCHMARK_DEFINITIONS)
+
 if(HELENGINE_PSP_ENABLE_RUNTIME_STARTUP)
     set(HELENGINE_PSP_REQUIRES_RUNTIME_MANIFESTS ON)
 else()
@@ -77,7 +81,13 @@ if(EXISTS "${HELENGINE_CORE_CPP_ROOT}/runtime/runtime_code_module_manifest.cpp")
     list(APPEND HELENGINE_PSP_SOURCES "${HELENGINE_CORE_CPP_ROOT}/runtime/runtime_code_module_manifest.cpp")
 endif()
 
+if(HELENGINE_PSP_BENCHMARK_MODE STREQUAL "trace")
+    list(APPEND HELENGINE_PSP_SOURCES src/platform/psp/profiling/PspCpuProfileSink.cpp)
+endif()
 add_executable(${PROJECT_NAME} ${HELENGINE_PSP_SOURCES})
+if(HELENGINE_PSP_BENCHMARK_DEFINITIONS)
+    target_compile_definitions(${PROJECT_NAME} PRIVATE ${HELENGINE_PSP_BENCHMARK_DEFINITIONS})
+endif()
 
 target_compile_features(${PROJECT_NAME} PRIVATE cxx_std_20)
 
