@@ -36,7 +36,7 @@ endif
 
 all: $(BUILD_DIR)/CMakeCache.txt
 	@mkdir -p $(PACKAGE_DIR)
-	@rm -f $(BUILD_DIR)/EBOOT.PBP
+	# EBOOT is a post-link output: keep it when CMake reuses the executable.
 	$(MAKE) -C $(BUILD_DIR)
 ifneq ($(abspath $(PACKAGE_DIR)),$(abspath $(BUILD_DIR)))
 	@cp $(BUILD_DIR)/EBOOT.PBP $(TARGET_PBP)
