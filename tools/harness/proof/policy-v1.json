@@ -1,0 +1,117 @@
+{
+  "platform": "psp",
+  "feature": "codeRerun",
+  "id": "psp-code-menu/1",
+  "requiredChecks": [
+    "A1.menu.start",
+    "A1.menu.code",
+    "A1.menu.pc",
+    "A1.menu.counter",
+    "A1.scene.code",
+    "A1.scene.pc",
+    "A1.scene.counter",
+    "A1.input",
+    "A1.result",
+    "reject.unknown_recording",
+    "reject.invalid_target",
+    "reject.unreadable_image",
+    "reject.unreviewed_media",
+    "A2.menu.start",
+    "A2.menu.code",
+    "A2.menu.pc",
+    "A2.menu.counter",
+    "A2.scene.code",
+    "A2.scene.pc",
+    "A2.scene.counter",
+    "A2.input",
+    "A2.result",
+    "A2.replay",
+    "B1.menu.start",
+    "B1.menu.code",
+    "B1.menu.pc",
+    "B1.menu.counter",
+    "B1.scene.code",
+    "B1.scene.pc",
+    "B1.scene.counter",
+    "B1.input",
+    "B1.result",
+    "B1.replay",
+    "B2.menu.start",
+    "B2.menu.code",
+    "B2.menu.pc",
+    "B2.menu.counter",
+    "B2.scene.code",
+    "B2.scene.pc",
+    "B2.scene.counter",
+    "B2.input",
+    "B2.result",
+    "B2.replay"
+  ],
+  "identity": [
+    {
+      "phase": "A1.menu",
+      "code": "A1.menu.code",
+      "pc": "A1.menu.pc",
+      "counter": "A1.menu.counter"
+    },
+    {
+      "phase": "A1.scene",
+      "code": "A1.scene.code",
+      "pc": "A1.scene.pc",
+      "counter": "A1.scene.counter"
+    },
+    {
+      "phase": "A2.menu",
+      "code": "A2.menu.code",
+      "pc": "A2.menu.pc",
+      "counter": "A2.menu.counter"
+    },
+    {
+      "phase": "A2.scene",
+      "code": "A2.scene.code",
+      "pc": "A2.scene.pc",
+      "counter": "A2.scene.counter"
+    },
+    {
+      "phase": "B1.menu",
+      "code": "B1.menu.code",
+      "pc": "B1.menu.pc",
+      "counter": "B1.menu.counter"
+    },
+    {
+      "phase": "B1.scene",
+      "code": "B1.scene.code",
+      "pc": "B1.scene.pc",
+      "counter": "B1.scene.counter"
+    },
+    {
+      "phase": "B2.menu",
+      "code": "B2.menu.code",
+      "pc": "B2.menu.pc",
+      "counter": "B2.menu.counter"
+    },
+    {
+      "phase": "B2.scene",
+      "code": "B2.scene.code",
+      "pc": "B2.scene.pc",
+      "counter": "B2.scene.counter"
+    }
+  ],
+  "firstFrame": 47,
+  "armMenu": 1,
+  "armScene": 20,
+  "pairSha256": "2a86b36b21cc03d5b8b919efa316fc95a60c78b989d1860bfa9c267ca87de6a4",
+  "routeSha256": "edd55051bab5e6b80afdd4a7e39177cb5b52d40cd42e4306114e1abbc67748e3",
+  "products": {
+    "A": {
+      "helengine_psp.elf": "5681b48cbc3ea4fb0df9e228f941680bfd8e67b73f3212467f1258cd5c534529",
+      "receipt.json": "24318de49dd52bf43bea631c83eb17ec27ce75959df54ffb4ba6a76073eac18b"
+    },
+    "B": {
+      "helengine_psp.elf": "cb965c58a0252aa73f5725cfbebb4fa8558eee0227d7a5b7b857d924060d5ede",
+      "receipt.json": "9878ea86284c1770963964166432ec9cab2281f5540b6695185682e84913bfc1"
+    }
+  },
+  "contentSha256": "a3803d08ba89ef41655eecd3c5033767b971eeace11ed356d1b1155bb92e3531",
+  "contentBSha256": "82280264c8a4d7012ef69d237ec9063a09a185b52e4e3756c3dd842ec0b41815"
+}
